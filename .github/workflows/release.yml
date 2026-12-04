@@ -3,7 +3,7 @@ name: K3s Release
 on:
   push:
     tags:
-    - "v*"
+      - "v*"
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
   push-release-image:
     name: Build and Push Multi-Arch Image
     runs-on: ubuntu-24.04
-    permissions: 
+    permissions:
       packages: write # Needed to push images to GHCR
       id-token: write
     needs: [build-amd64, build-arm]
@@ -71,7 +71,7 @@ jobs:
           secrets: |
             secret/data/github/repo/${{ github.repository }}/dockerhub/rancher/credentials username | DOCKER_USERNAME ;
             secret/data/github/repo/${{ github.repository }}/dockerhub/rancher/credentials password | DOCKER_TOKEN ;
-    
+
       - name: Login to DockerHub with Rancher Secrets
         if: github.repository_owner == 'k3s-io'
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -114,11 +114,11 @@ jobs:
         id: tag_config
         run: |
           TAG=${GITHUB_REF#refs/tags/}
-          
+
           # Base configuration - always transform the main tag
           # Transforms v1.32.4-rc1+k3s1 → v1.32.4-rc1-k3s1
           BASE_CONFIG="type=raw,value=${TAG//+/-}"
-          
+
           if [[ "${TAG,,}" == *"rc"* ]]; then
             echo "RC release detected: $TAG"
             echo "tag_spec=$BASE_CONFIG" >> $GITHUB_OUTPUT
@@ -147,7 +147,7 @@ jobs:
             name=${{ env.STAGING_REGISTRY }}/rancher/k3s,enable=${{ github.repository_owner == 'k3s-io' }}
           flavor: latest=false
           tags: ${{ steps.tag_config.outputs.tag_spec }}
-      
+
       - name: "Download K3s build"
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -178,91 +178,91 @@ jobs:
 
   upload-release-assets:
     name: Prepare and Upload Release Assets
-    permissions: 
+    permissions:
       contents: write # Needed to update release with assets
       id-token: write
     runs-on: ubuntu-24.04
     needs: [build-amd64, build-arm, build-airgap]
     steps:
-    - name: Checkout code
-      uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-    - name: Read Prime artifacts secrets
-      uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
-      if: ${{ github.repository_owner == 'k3s-io' }}
-      with:
-        secrets: |
-          secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials accessKeyId | AWS_ACCESS_KEY_ID ;
-          secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials secretAccessKey | AWS_SECRET_ACCESS_KEY ;
-          secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials primeArtifactsBucketName | PRIME_ARTIFACTS_BUCKET_NAME
+      - name: Read Prime artifacts secrets
+        uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
+        if: ${{ github.repository_owner == 'k3s-io' }}
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials accessKeyId | AWS_ACCESS_KEY_ID ;
+            secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials secretAccessKey | AWS_SECRET_ACCESS_KEY ;
+            secret/data/github/repo/${{ github.repository }}/prime-artifacts-uploader/credentials primeArtifactsBucketName | PRIME_ARTIFACTS_BUCKET_NAME
 
-    - name: Read registry secrets (staging)
-      uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
-      if: ${{ contains(github.ref_name, '-rc') && github.repository_owner == 'k3s-io' }}
-      with:
-        secrets: |
-          secret/data/github/repo/${{ github.repository }}/k3s-suse-registry-stg/credentials registry | REGISTRY
+      - name: Read registry secrets (staging)
+        uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
+        if: ${{ contains(github.ref_name, '-rc') && github.repository_owner == 'k3s-io' }}
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/k3s-suse-registry-stg/credentials registry | REGISTRY
 
-    - name: Read registry secrets (prime)
-      uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
-      if: ${{ !contains(github.ref_name, '-rc') && github.repository_owner == 'k3s-io' }}
-      with:
-        secrets: |
-          secret/data/github/repo/${{ github.repository }}/k3s-suse-registry/credentials registry | REGISTRY
+      - name: Read registry secrets (prime)
+        uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6 # v3
+        if: ${{ !contains(github.ref_name, '-rc') && github.repository_owner == 'k3s-io' }}
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/k3s-suse-registry/credentials registry | REGISTRY
 
-    - name: Configure AWS Credentials (s3)
-      uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6
-      if: ${{ github.repository_owner == 'k3s-io' }}
-      with:
-        aws-access-key-id: ${{ env.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ env.AWS_SECRET_ACCESS_KEY }}
-        aws-region: us-east-1
+      - name: Configure AWS Credentials (s3)
+        uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6
+        if: ${{ github.repository_owner == 'k3s-io' }}
+        with:
+          aws-access-key-id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
 
-    - name: "Download Artifacts"
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-      with:
-        pattern: "*"
-        path: ./dist/artifacts
-        merge-multiple: true
-    
-    - name: "Combine and format sha256sum files"
-      run: |
-        cp scripts/airgap/image-list.txt dist/artifacts/k3s-images.txt
-        for ARCH in amd64 arm64 arm; do
-          OUTPUT_FILE="./dist/artifacts/sha256sum-${ARCH}.txt"
-          cat ./dist/artifacts/k3s-airgap-images-${ARCH}*.sha256sum >> "${OUTPUT_FILE}"
-          rm ./dist/artifacts/k3s-airgap-images-${ARCH}*.sha256sum # Remove the original file to avoid uploading it
-          if [[ "${ARCH}" == "amd64" ]]; then
-            cat ./dist/artifacts/k3s.sha256sum >> "${OUTPUT_FILE}"
-            rm ./dist/artifacts/k3s.sha256sum # Remove the original file to avoid uploading it
-          else
-            cat ./dist/artifacts/k3s-${ARCH}.sha256sum >> "${OUTPUT_FILE}"
-            rm ./dist/artifacts/k3s-${ARCH}.sha256sum # Remove the original file to avoid uploading it
-          fi
-        done
+      - name: "Download Artifacts"
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: "*"
+          path: ./dist/artifacts
+          merge-multiple: true
 
-    - name: Validate Assets for Release
-      run: |
-        ./scripts/validate-artifacts
+      - name: "Combine and format sha256sum files"
+        run: |
+          cp scripts/airgap/image-list.txt dist/artifacts/k3s-images.txt
+          for ARCH in amd64 arm64 arm; do
+            OUTPUT_FILE="./dist/artifacts/sha256sum-${ARCH}.txt"
+            cat ./dist/artifacts/k3s-airgap-images-${ARCH}*.sha256sum >> "${OUTPUT_FILE}"
+            rm ./dist/artifacts/k3s-airgap-images-${ARCH}*.sha256sum # Remove the original file to avoid uploading it
+            if [[ "${ARCH}" == "amd64" ]]; then
+              cat ./dist/artifacts/k3s.sha256sum >> "${OUTPUT_FILE}"
+              rm ./dist/artifacts/k3s.sha256sum # Remove the original file to avoid uploading it
+            else
+              cat ./dist/artifacts/k3s-${ARCH}.sha256sum >> "${OUTPUT_FILE}"
+              rm ./dist/artifacts/k3s-${ARCH}.sha256sum # Remove the original file to avoid uploading it
+            fi
+          done
 
-    - name: Create Pre-Release with Assets
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: gh release create -R "${GITHUB_REPOSITORY}" --prerelease --generate-notes "${GITHUB_REF_NAME}" "${GITHUB_WORKSPACE}"/dist/artifacts/k3s* "${GITHUB_WORKSPACE}"/dist/artifacts/sha256sum*
+      - name: Validate Assets for Release
+        run: |
+          ./scripts/validate-artifacts
 
-    - name: Update Image Registry for Prime/Staging
-      if: ${{ github.repository_owner == 'k3s-io' }}
-      env:
-        REGISTRY: ${{ env.REGISTRY }}
-      run: sed -i "s|docker.io|${REGISTRY}|g" dist/artifacts/k3s-images.txt
+      - name: Create Pre-Release with Assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create -R "${GITHUB_REPOSITORY}" --prerelease --generate-notes "${GITHUB_REF_NAME}" "${GITHUB_WORKSPACE}"/dist/artifacts/k3s* "${GITHUB_WORKSPACE}"/dist/artifacts/sha256sum*
 
-    - name: Upload Assets to S3
-      if: ${{ github.repository_owner == 'k3s-io' }}
-      env:
-        BUCKET: ${{ env.PRIME_ARTIFACTS_BUCKET_NAME }}
-      run: |
-        S3_PATH="s3://${BUCKET}/k3s/${GITHUB_REF_NAME}"
-        aws s3 sync dist/artifacts/ "$S3_PATH" --quiet --no-progress --exclude "*" --include "k3s*" --include "sha256sum*"
+      - name: Update Image Registry for Prime/Staging
+        if: ${{ github.repository_owner == 'k3s-io' }}
+        env:
+          REGISTRY: ${{ env.REGISTRY }}
+        run: sed -i "s|docker.io|${REGISTRY}|g" dist/artifacts/k3s-images.txt
+
+      - name: Upload Assets to S3
+        if: ${{ github.repository_owner == 'k3s-io' }}
+        env:
+          BUCKET: ${{ env.PRIME_ARTIFACTS_BUCKET_NAME }}
+        run: |
+          S3_PATH="s3://${BUCKET}/k3s/${GITHUB_REF_NAME}"
+          aws s3 sync dist/artifacts/ "$S3_PATH" --quiet --no-progress --exclude "*" --include "k3s*" --include "sha256sum*"
 
   dispatch-k3s-upgrade:
     name: Dispatch k3s-upgrade Workflow
